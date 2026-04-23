@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Crisis Command Center</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #0d1117; color: #c9d1d9; margin: 0; display: flex; height: 100vh; }
+        #sidebar { width: 300px; background: #161b22; padding: 20px; border-right: 1px solid #30363d; }
+        #feed { flex: 1; padding: 20px; overflow-y: auto; }
+        .alert-card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 15px; margin-bottom: 15px; }
+        .CRITICAL { border-left: 5px solid #ff4d4d; animation: pulse 1s infinite; }
+        .HIGH { border-left: 5px solid #ff944d; }
+        .MEDIUM { border-left: 5px solid #ffdb4d; }
+        .tip { background: rgba(88, 166, 255, 0.1); padding: 10px; border-radius: 4px; margin-top: 10px; color: #58a6ff; }
+        @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.7; } 100% { opacity: 1; } }
+    </style>
+</head>
+<body>
+
+<div id="sidebar">
+    <h2>📊 Stats</h2>
+    <canvas id="chart"></canvas>
+    <button onclick="enableAudio()" style="width:100%; margin-top:20px; padding:10px; background:#238636; color:white; border:none; border-radius:5px; cursor:pointer;">🔊 Enable Sound</button>
+</div>
+
+<div id="feed">
+    <h1>🚨 Crisis Response Feed</h1>
+    <div id="alerts"></div>
+</div>
+
+<script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+<script>
+    const socket = io("http://localhost:5000");
+    let audioCtx, audioEnabled = false;
+
+    // Chart Setup
+    const ctx = document.getElementById('chart').getContext('2d');
+    const chart = new Chart(ctx, {
+        type: 'doughnut',
+        data: { labels: ['FIRE', 'MEDICAL', 'SECURITY'], datasets: [{ data: [0,0,0], backgroundColor: ['#ff4d4d','#ff944d','#2980b9'] }] },
+        options: { plugins: { legend: { labels: { color: 'white' } } } }
+    });
+
+    async function enableAudio() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        await audioCtx.resume();
+        audioEnabled = true;
+        playBeep(880);
+        alert("Sound System Active");
+    }
+
+    function playBeep(freq) {
+        if (!audioEnabled || !audioCtx) return;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.frequency.value = freq; osc.start();
+        setTimeout(() => osc.stop(), 200);
+    }
+
+    socket.on("new-alert", (data) => {
+        if (audioEnabled) playBeep(data.aiDecision.urgency === 'CRITICAL' ? 1200 : 880);
+
+        // Update Chart
+        const idx = ['FIRE', 'MEDICAL', 'SECURITY'].indexOf(data.type);
+        if (idx !== -1) { chart.data.datasets[0].data[idx]++; chart.update(); }
+
+        const div = document.createElement("div");
+        div.className = `alert-card ${data.aiDecision.urgency}`;
+        div.innerHTML = `
+            <div style="display:flex; justify-content:space-between;">
+                <strong>${data.type} @ ${data.location}</strong>
+                <span style="font-size:12px;">${data.aiDecision.urgency}</span>
+            </div>
+            <p style="font-size:14px; color:#8b949e;">${data.description}</p>
+            <p><b>Action:</b> ${data.aiDecision.action}</p>
+            <div class="tip"><b>Gemini Tip:</b> ${data.aiDecision.safety_tip}</div>
+        `;
+        document.getElementById("alerts").prepend(div);
+    });
+</script>
+</body>
+</html>

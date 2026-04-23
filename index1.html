@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Staff Panel</title>
+    <style>
+        body { font-family: sans-serif; background: #0b0f1a; color: white; text-align: center; padding: 50px; }
+        textarea { width: 400px; height: 100px; padding: 10px; border-radius: 5px; margin-bottom: 20px; }
+        button { padding: 15px 30px; margin: 10px; border: none; border-radius: 5px; color: white; font-weight: bold; cursor: pointer; width: 150px; }
+        .fire { background: #e74c3c; } .medical { background: #e67e22; } .sec { background: #2980b9; }
+    </style>
+</head>
+<body>
+    <h1>Emergency Dispatch</h1>
+    <textarea id="desc" placeholder="Describe the crisis (e.g. 'Smoke coming from Room 302' or 'Guest fell near pool')"></textarea><br>
+    <button class="fire" onclick="send('FIRE')">🔥 Fire</button>
+    <button class="medical" onclick="send('MEDICAL')">🏥 Medical</button>
+    <button class="sec" onclick="send('SECURITY')">🔒 Security</button>
+
+    <script>
+        async function send(type) {
+            const description = document.getElementById("desc").value || "No details provided";
+            const res = await fetch("http://localhost:5000/alert", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    type, description,
+                    location: ["Lobby", "Pool", "Kitchen", "North Wing"][Math.floor(Math.random()*4)]
+                })
+            });
+            if (res.ok) alert("Alert Sent!");
+        }
+    </script>
+</body>
+</html>
